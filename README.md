@@ -1,5 +1,11 @@
 # Media Catalog Intelligence
 
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![pandas](https://img.shields.io/badge/pandas-data-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
+[![rapidfuzz](https://img.shields.io/badge/rapidfuzz-record%20linkage-6250d6)](https://github.com/maxbachmann/RapidFuzz)
+[![Licencia](https://img.shields.io/badge/Licencia-MIT-blue.svg)](LICENSE)
+
 **Pipeline reproducible de calidad de datos e integración de dos fuentes cinematográficas
 (TMDB + IMDb) sin identificador común, bajo el marco TDQM (Total Data Quality Management).**
 
@@ -7,7 +13,18 @@ El objetivo no es "juntar dos CSV": es **integrarlos de forma defendible y audit
 un catálogo maestro (`movie_master`) donde cada dato conserva la trazabilidad de qué fuente lo aportó,
 tiene un score de calidad y queda marcado cuando las fuentes se contradicen.
 
-> 📄 **Reporte técnico completo (47 pp.):** [`docs/Reporte_Final.pdf`](docs/Reporte_Final.pdf)
+**🇲🇽 Español (esta página) · [🇬🇧 English version](README.en.md) · [📄 Reporte técnico completo (47 pp.)](docs/Reporte_Final.pdf)**
+
+---
+
+## Resultados de un vistazo
+
+| | |
+|---|---|
+| **970 862** registros de entrada (946 460 TMDB + 24 402 IMDb) | **19 862** fusiones fuertes · `linkage_score` medio **99.6** |
+| **83 %** de IMDb reconstruido **sin identificador común** | **971** casos aislados para revisión humana (probable + manual) |
+| Clasificación de rentabilidad **ROC-AUC 0.96** | Regresión de *revenue* **R² 0.96** (RandomForest) |
+| **5** problemáticas de negocio resueltas | Trazabilidad y *Data Quality Score* **a nivel de campo** |
 
 ---
 
@@ -26,7 +43,20 @@ Un `merge` de pandas no resuelve nada de esto.
 
 ---
 
-## Qué hace el pipeline
+## El pipeline
+
+```mermaid
+flowchart TD
+    A["TMDB · 946k registros"] --> P
+    B["IMDb · 24k registros"] --> P
+    P["1 · Perfilado<br/>diagnóstico de calidad por fuente"] --> C
+    C["2 · Limpieza intra-fuente<br/>texto · fecha · duración · dinero · géneros"] --> F
+    F["3 · Record linkage + Golden Record<br/>matching en cascada · linkage_score"] --> Q
+    Q["4 · Outliers + auditoría<br/>IQR · Isolation Forest · flags"] --> R
+    R["5 · Análisis<br/>modelos · recomendador · rankings"]
+    F --> M[("movie_master.csv<br/>catálogo maestro trazable")]
+    R --> O["40+ CSV · 30+ figuras"]
+```
 
 | Paso | Módulo | Salida |
 |------|--------|--------|
@@ -38,15 +68,25 @@ Un `merge` de pandas no resuelve nada de esto.
 
 ### Record linkage en cascada
 
-1. **Match exacto** por `(título_normalizado, año)`
-2. **Título exacto** con tolerancia de año ±1
-3. **Fuzzy matching** (`rapidfuzz`, `token_set_ratio`) **bloqueado** por `(primera letra, año)` para
-   acotar el espacio de comparación de ~946 k × 24 k a algo tratable
+El corazón del proyecto: reconstruir qué película de IMDb corresponde a cuál de TMDB **sin un
+identificador común**, de forma trazable y conservadora.
 
-Cada par recibe un `linkage_score` compuesto (título 60 % · año 25 % · duración 10 % · género 5 %,
-renormalizado según las señales disponibles) y se resuelve **greedy 1-a-1**. Solo los
-`strong_match` (score ≥ 90) se fusionan; los `probable_match` y `manual_review` se persisten como
-evidencia, **no** se fusionan.
+```mermaid
+flowchart TD
+    S["Pares candidatos<br/>bloqueados por (inicial, año)"] --> E1{"Match exacto<br/>título norm. + año"}
+    E1 -->|sí| G["linkage_score compuesto<br/>título 60% · año 25% · duración 10% · género 5%"]
+    E1 -->|no| E2{"Título exacto<br/>tolerancia año ±1"}
+    E2 -->|sí| G
+    E2 -->|no| E3{"Fuzzy matching<br/>rapidfuzz · token_set_ratio"}
+    E3 -->|sí| G
+    E3 -->|no| X["sin match"]
+    G --> D{"score ≥ 90?"}
+    D -->|strong_match| FU["Fusión 1-a-1 greedy"]
+    D -->|probable / manual_review| EV["Persistir como evidencia<br/>NO se fusiona"]
+```
+
+El bloqueo por `(primera letra, año)` acota la comparación de **~946 k × 24 k** a algo tratable. El
+`linkage_score` se renormaliza según las señales disponibles y se resuelve **greedy 1-a-1**.
 
 ### Decisiones de diseño
 
@@ -126,3 +166,5 @@ Los resultados se escriben en `outputs/` (CSV) y `figures/` (PNG), que se crean 
 Proyecto final — *Calidad y Preprocesamiento de Datos*, Ciencia de Datos, UNAM (IIMAS).
 Equipo: Ashley Yael López Espinoza · Denzel Gael Cruz Prieto · Gustavo Mier Basilio ·
 Pedro Manuel Cardón Carrillo · Salma Annette Rodríguez Muñoz.
+
+Código bajo licencia [MIT](LICENSE).

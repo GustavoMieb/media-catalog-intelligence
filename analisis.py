@@ -32,18 +32,20 @@ from typing import Dict, List, Optional, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score, f1_score, mean_absolute_error, r2_score, roc_auc_score
 )
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score, train_test_split
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import MultiLabelBinarizer
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from config import (
     MAX_DEPTH_RF,
+    MAX_FILAS_CV,
     N_ESTIMATORS_RF,
     OUT_DIR,
     RANDOM_STATE,
@@ -116,23 +118,34 @@ def runProfitabilityModel(movieMaster: pd.DataFrame) -> Optional[pd.DataFrame]:
         "LogisticRegression": LogisticRegression(
             max_iter=500, random_state=RANDOM_STATE
         ),
+        "Baseline (mayoria)": DummyClassifier(strategy="most_frequent"),
     }
+
+    # Validacion cruzada estratificada (5 folds) para una estimacion robusta de ROC-AUC,
+    # ademas del split unico. Se corre sobre una muestra acotada y con n_jobs=1 para
+    # mantener el pipeline dentro de 8 GB de RAM; el split unico sigue usando todo X.
+    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    Xcv = X.sample(n=min(len(X), MAX_FILAS_CV), random_state=RANDOM_STATE)
+    ycv = y.loc[Xcv.index]
 
     results = []
     for name, model in models.items():
         model.fit(X_train, y_train)
         pred = model.predict(X_test)
         prob = model.predict_proba(X_test)[:, 1] if hasattr(model, "predict_proba") else pred
+        cvScores = cross_val_score(model, Xcv, ycv, scoring="roc_auc", cv=cv, n_jobs=1)
         results.append({
             "model": name,
             "accuracy": round(accuracy_score(y_test, pred), 4),
             "f1": round(f1_score(y_test, pred, zero_division=0), 4),
             "roc_auc": round(roc_auc_score(y_test, prob), 4),
+            "roc_auc_cv_mean": round(float(cvScores.mean()), 4),
+            "roc_auc_cv_std": round(float(cvScores.std()), 4),
             "n_train": len(X_train),
             "n_test": len(X_test),
         })
 
-    resultsDf = pd.DataFrame(results).sort_values("roc_auc", ascending=False)
+    resultsDf = pd.DataFrame(results).sort_values("roc_auc_cv_mean", ascending=False)
     writeCsv(resultsDf, OUT_DIR / "model_profitability_results.csv")
 
     # Gráfica comparativa
@@ -191,21 +204,32 @@ def runRevenueModel(movieMaster: pd.DataFrame) -> Optional[pd.DataFrame]:
             n_estimators=100, random_state=RANDOM_STATE
         ),
         "Ridge": Ridge(alpha=1.0),
+        "Baseline (media)": DummyRegressor(strategy="mean"),
     }
+
+    # Validacion cruzada (5 folds) para una estimacion robusta de R2, ademas del split
+    # unico. Se corre sobre una muestra acotada y con n_jobs=1 (folds secuenciales) para
+    # mantener el pipeline dentro de 8 GB de RAM; el split unico sigue usando todo X.
+    cv = KFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    Xcv = X.sample(n=min(len(X), MAX_FILAS_CV), random_state=RANDOM_STATE)
+    ycv = y.loc[Xcv.index]
 
     results = []
     for name, model in models.items():
         model.fit(X_train, y_train)
         pred = model.predict(X_test)
+        cvScores = cross_val_score(model, Xcv, ycv, scoring="r2", cv=cv, n_jobs=1)
         results.append({
             "model": name,
             "r2": round(r2_score(y_test, pred), 4),
+            "r2_cv_mean": round(float(cvScores.mean()), 4),
+            "r2_cv_std": round(float(cvScores.std()), 4),
             "mae_log": round(mean_absolute_error(y_test, pred), 4),
             "n_train": len(X_train),
             "n_test": len(X_test),
         })
 
-    resultsDf = pd.DataFrame(results).sort_values("r2", ascending=False)
+    resultsDf = pd.DataFrame(results).sort_values("r2_cv_mean", ascending=False)
     writeCsv(resultsDf, OUT_DIR / "model_revenue_results.csv")
 
     # Gráfica

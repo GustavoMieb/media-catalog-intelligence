@@ -24,7 +24,7 @@ provided it, carries a quality score, and is flagged when the sources contradict
 | **970,862** input records (946,460 TMDB + 24,402 IMDb) | **19,862** strong matches · mean `linkage_score` **99.6** |
 | **83 %** of IMDb reconstructed **with no shared identifier** | **971** cases isolated for human review (probable + manual) |
 | **No imputation** of budget/revenue · outliers flagged, not dropped | Traceability and *Data Quality Score* **at the field level** |
-| Predictive models **with no data leakage** (pre-release features only) | **5** business questions answered · **TDQM** framework |
+| Models **with no leakage** (5-fold CV): profitability **ROC-AUC 0.93**, revenue **R² 0.93** | **5** business questions answered · **TDQM** framework |
 
 ---
 
@@ -111,10 +111,15 @@ The `linkage_score` is renormalized by the available signals and resolved **gree
 - **19,862** strong matches (`strong_match`); mean `linkage_score` **99.6**.
 - IMDb match rate: **83 %**, reconstructed by similarity with no shared identifier.
 - `733` *probable* + `238` *manual review* isolated for human review.
-- Predictive models **with no temporal leakage**: profitability (RandomForest vs. LogisticRegression)
-  and revenue (log1p), trained **only on features available before release** (budget, runtime, year).
-  Popularity and vote count are deliberately excluded as post-release signals. Current metrics are
-  produced by the pipeline in `outputs/model_*_results.csv`.
+- Predictive models **with no temporal leakage**, trained **only on features available before
+  release** (budget, runtime, year) and evaluated with **5-fold cross-validation**:
+  - Profitability — RandomForest: **ROC-AUC 0.925 ± 0.001** (accuracy 0.860; baseline 0.500;
+    logistic regression 0.589, the signal is non-linear).
+  - Revenue (log1p) — RandomForest: **R² 0.931 ± 0.003** (Ridge 0.811; baseline 0.000).
+
+  Budget is the dominant predictor. Adding popularity and vote count (post-release signals) raised
+  the figures by only ~0.06 ROC-AUC / ~0.03 R², so they are excluded as data leakage. Figures are
+  reproducible via the pipeline in `outputs/model_*_results.csv`.
 - Content recommender: TF-IDF (genres + keywords + overview) + cosine NearestNeighbors.
 - **5 business questions answered**: profitability prediction, revenue estimation, recommendation,
   strategic genre ranking for investment, and marketing prioritization.

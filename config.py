@@ -91,6 +91,8 @@ IQR_MULTIPLIER = 1.5
 TEST_SIZE = 0.25
 N_ESTIMATORS_RF = 100
 MAX_DEPTH_RF = None
+# Tope de filas para la validacion cruzada: mantiene la CV estable dentro de 8 GB de RAM.
+MAX_FILAS_CV = 60000
 
 
 # ============================================================

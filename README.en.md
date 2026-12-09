@@ -23,8 +23,8 @@ provided it, carries a quality score, and is flagged when the sources contradict
 |---|---|
 | **970,862** input records (946,460 TMDB + 24,402 IMDb) | **19,862** strong matches · mean `linkage_score` **99.6** |
 | **83 %** of IMDb reconstructed **with no shared identifier** | **971** cases isolated for human review (probable + manual) |
-| Profitability classification **ROC-AUC 0.96** | Revenue regression **R² 0.96** (RandomForest) |
-| **5** business questions answered | Traceability and *Data Quality Score* **at the field level** |
+| **No imputation** of budget/revenue · outliers flagged, not dropped | Traceability and *Data Quality Score* **at the field level** |
+| Predictive models **with no data leakage** (pre-release features only) | **5** business questions answered · **TDQM** framework |
 
 ---
 
@@ -99,6 +99,9 @@ The `linkage_score` is renormalized by the available signals and resolved **gree
   IMDb disagree on runtime, rating, year, or genre.
 - **Per-record Data Quality Score**: weighted mean of completeness, validity, consistency, uniqueness,
   and traceability.
+- **Models with no temporal leakage**: predictors are restricted to pre-release information;
+  `popularity` and `vote_count` are dropped as post-release signals (near-proxies of the target) that
+  would inflate metrics without supporting a real investment decision.
 
 ---
 
@@ -108,7 +111,10 @@ The `linkage_score` is renormalized by the available signals and resolved **gree
 - **19,862** strong matches (`strong_match`); mean `linkage_score` **99.6**.
 - IMDb match rate: **83 %**, reconstructed by similarity with no shared identifier.
 - `733` *probable* + `238` *manual review* isolated for human review.
-- Profitability classification **ROC-AUC 0.96** · revenue regression **R² 0.96** (RandomForest).
+- Predictive models **with no temporal leakage**: profitability (RandomForest vs. LogisticRegression)
+  and revenue (log1p), trained **only on features available before release** (budget, runtime, year).
+  Popularity and vote count are deliberately excluded as post-release signals. Current metrics are
+  produced by the pipeline in `outputs/model_*_results.csv`.
 - Content recommender: TF-IDF (genres + keywords + overview) + cosine NearestNeighbors.
 - **5 business questions answered**: profitability prediction, revenue estimation, recommendation,
   strategic genre ranking for investment, and marketing prioritization.

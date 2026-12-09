@@ -23,8 +23,8 @@ tiene un score de calidad y queda marcado cuando las fuentes se contradicen.
 |---|---|
 | **970 862** registros de entrada (946 460 TMDB + 24 402 IMDb) | **19 862** fusiones fuertes · `linkage_score` medio **99.6** |
 | **83 %** de IMDb reconstruido **sin identificador común** | **971** casos aislados para revisión humana (probable + manual) |
-| Clasificación de rentabilidad **ROC-AUC 0.96** | Regresión de *revenue* **R² 0.96** (RandomForest) |
-| **5** problemáticas de negocio resueltas | Trazabilidad y *Data Quality Score* **a nivel de campo** |
+| **Sin imputar** budget/revenue · outliers marcados, no borrados | Trazabilidad y *Data Quality Score* **a nivel de campo** |
+| Modelos predictivos **sin fuga de datos** (solo variables pre-estreno) | **5** problemáticas de negocio resueltas · marco **TDQM** |
 
 ---
 
@@ -99,6 +99,9 @@ El bloqueo por `(primera letra, año)` acota la comparación de **~946 k × 24 k
   TMDB e IMDb no coinciden en duración, *rating*, año o género.
 - **Data Quality Score por registro**: media ponderada de completitud, validez, consistencia,
   unicidad y trazabilidad.
+- **Modelos sin fuga temporal**: los predictores se restringen a información previa al estreno; se
+  descartan `popularity` y `vote_count` por ser posteriores al estreno (casi proxies del target),
+  que inflarían las métricas sin servir para una decisión de inversión real.
 
 ---
 
@@ -108,7 +111,10 @@ El bloqueo por `(primera letra, año)` acota la comparación de **~946 k × 24 k
 - **19 862** fusiones fuertes (`strong_match`); `linkage_score` medio **99.6**.
 - Tasa de fusión sobre IMDb: **83 %**, reconstruida por similitud sin identificador común.
 - `733` *probable* + `238` *manual review* aislados para revisión humana.
-- Clasificación de rentabilidad **ROC-AUC 0.96** · regresión de *revenue* **R² 0.96** (RandomForest).
+- Modelos predictivos **sin fuga temporal**: rentabilidad (RandomForest vs. LogisticRegression) y
+  *revenue* (log1p), entrenados **solo con variables disponibles antes del estreno** (presupuesto,
+  duración, año). Se excluyen a propósito la popularidad y el número de votos por ser señales
+  posteriores al estreno. Las métricas vigentes las produce el pipeline en `outputs/model_*_results.csv`.
 - Recomendador de contenido: TF-IDF (géneros + *keywords* + *overview*) + NearestNeighbors coseno.
 - **5 problemáticas de negocio resueltas**: predicción de rentabilidad, estimación de *revenue*,
   recomendación, ranking estratégico de géneros para inversión y priorización de mercadotecnia.

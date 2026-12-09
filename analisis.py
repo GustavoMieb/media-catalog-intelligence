@@ -92,9 +92,12 @@ def runProfitabilityModel(movieMaster: pd.DataFrame) -> Optional[pd.DataFrame]:
     Clasifica si una película será rentable (is_profitable).
     Compara RandomForest vs LogisticRegression.
     """
+    # Solo variables disponibles ANTES del estreno. Se excluyen a propósito
+    # popularity_tmdb y vote_count_tmdb: son señales posteriores al estreno (casi
+    # proxies del revenue), así que usarlas sería fuga de datos e inflaría las
+    # métricas sin servir para una decisión de inversión/greenlight real.
     featureCols = [
-        "budget_usd", "runtime_min", "popularity_tmdb",
-        "vote_count_tmdb", "release_year",
+        "budget_usd", "runtime_min", "release_year",
     ]
     X, y = _prepareFeatures(movieMaster, "is_profitable", featureCols)
     if X is None:
@@ -165,9 +168,10 @@ def runRevenueModel(movieMaster: pd.DataFrame) -> Optional[pd.DataFrame]:
     sub["log_revenue"] = np.log1p(sub["revenue_usd"])
     sub["log_budget"] = np.log1p(sub["budget_usd"])
 
+    # Igual que en rentabilidad: sin señales post-estreno (popularity/vote_count)
+    # para evitar fuga de datos; el pronóstico refleja la decisión pre-inversión.
     featureCols = [
-        "log_budget", "runtime_min", "popularity_tmdb",
-        "vote_count_tmdb", "release_year",
+        "log_budget", "runtime_min", "release_year",
     ]
     X, y = _prepareFeatures(sub, "log_revenue", featureCols)
     if X is None:
